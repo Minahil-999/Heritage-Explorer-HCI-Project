@@ -1,0 +1,101 @@
+name: Deploy Heritage Explorer to GitHub Pages
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Build Website
+        working-directory: Website
+        run: |
+          npm ci
+          npm run build
+
+      - name: Build Mobile App
+        working-directory: Mobile-App
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+
+      - name: Assemble GitHub Pages output
+        run: |
+          mkdir -p _site/website _site/mobile-app
+          cp -r Website/dist/* _site/website/
+          cp -r Mobile-App/dist/* _site/mobile-app/
+          cat <<'EOF' > _site/index.html
+          <!doctype html>
+          <html lang="en">
+          <head>
+            <meta charset="UTF-8" />
+            <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+            <title>Heritage Explorer — HCI Project Portal</title>
+            <style>
+              body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, sans-serif; background: #F5F1EA; color: #242A30; display: flex; min-height: 100vh; align-items: center; justify-content: center; padding: 24px; }
+              .card { max-width: 640px; width: 100%; background: #FFFFFF; border-top: 6px solid #24364B; border-radius: 10px; padding: 36px; box-shadow: 0 12px 32px rgba(36,54,75,0.1); text-align: center; }
+              h1 { margin: 0 0 8px; color: #24364B; font-size: 2rem; }
+              .sub { color: #5A6670; margin: 0 0 28px; font-size: 1rem; }
+              .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 24px; }
+              a.btn { display: block; padding: 18px 20px; border-radius: 8px; text-decoration: none; font-weight: 600; transition: transform 0.15s ease; }
+              a.btn:hover { transform: translateY(-2px); }
+              a.primary { background: #24364B; color: #FFFFFF; }
+              a.accent { background: #C4775A; color: #FFFFFF; }
+              small { display: block; margin-top: 6px; font-weight: 400; opacity: 0.88; font-size: 0.85rem; }
+              .meta { font-size: 0.85rem; color: #6D7E84; border-top: 1px solid #E5DED2; padding-top: 16px; }
+            </style>
+          </head>
+          <body>
+            <main class="card">
+              <h1>Heritage Explorer</h1>
+              <p class="sub">Interactive Museum and Heritage Site Guide — University HCI Project</p>
+              <div class="grid">
+                <a class="btn primary" href="./website/">
+                  Open Website
+                  <small>12 Active Pages (Desktop &amp; Responsive)</small>
+                </a>
+                <a class="btn accent" href="./mobile-app/">
+                  Open Mobile App
+                  <small>14 Screens (Smartphone Prototype)</small>
+                </a>
+              </div>
+              <div class="meta">Minahil Khan &bull; Roll No. 067 &bull; Source on <a href="https://github.com/Minahil-999/Heritage-Explorer-HCI-Project" style="color:#24364B;">GitHub</a></div>
+            </main>
+          </body>
+          </html>
+          EOF
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
